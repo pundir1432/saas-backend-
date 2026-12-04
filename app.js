@@ -29,18 +29,46 @@ const app = express();
 // Trust Vercel / reverse-proxy headers (X-Forwarded-For, X-Forwarded-Proto)
 app.set("trust proxy", 1);
 
+
+const allowedOrigins = [
+    ...(Array.isArray(env.allowedOrigins) ? env.allowedOrigins : []),
+    process.env.CLIENT_URL,
+    process.env.FRONTEND_URL,
+    "http://localhost:3000",
+    "https://restora-management.vercel.app",
+]
+    .filter(Boolean)
+    .map((origin) => origin.trim().replace(/\/+$/, ""));
+
+const uniqueAllowedOrigins = [...new Set(allowedOrigins)];
+
 const corsOptions = {
     origin(origin, callback) {
+        // Allow requests without an Origin header (health checks, server-to-server)
         if (!origin) {
             return callback(null, true);
         }
-        const normalized = origin.replace(/\/+$/, "");
-        if (env.allowedOrigins.includes(normalized)) {
+
+        const normalizedOrigin = origin.replace(/\/+$/, "");
+
+        if (uniqueAllowedOrigins.includes(normalizedOrigin)) {
             return callback(null, true);
         }
-        return callback(new AppError(`CORS origin not allowed: ${origin}`, 403));
+
+        console.error("CORS blocked origin:", origin);
+
+        return callback(new Error(`CORS origin not allowed: ${origin}`));
     },
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+
+    methods: [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS"
+    ],
+
     allowedHeaders: [
         "Content-Type",
         "Authorization",
@@ -48,9 +76,11 @@ const corsOptions = {
         "x-break-glass",
         "x-break-glass-reason"
     ],
+
     credentials: true,
     optionsSuccessStatus: 204
 };
+
 
 // Security & CORS
 app.use(
