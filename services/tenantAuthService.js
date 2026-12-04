@@ -155,7 +155,6 @@ async function loginTenantUser({ email, phone, password, deviceId }, ipAddress =
     user.lockUntil = null;
     user.lastLogin = new Date();
     await user.save();
-
     const tokens = await createTenantSession(user, { deviceId: deviceId || null, ipAddress, userAgent });
 
     await Promise.all([
